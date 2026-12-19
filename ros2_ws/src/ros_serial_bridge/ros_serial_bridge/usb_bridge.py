@@ -10,7 +10,7 @@ from std_msgs.msg import Int32MultiArray
 class BridgeNode(Node):
 
     def __init__(self):
-        super().__init__("bridge_node")
+        super().__init__("usb_bridge_node")
         self.subscription = self.create_subscription(Twist, 'cmd_vel', self.message_cb, 10)
         self.pwm_subscription = self.create_subscription(Int32MultiArray, 'pwm', self.pwm_msg_cb, 10)
 

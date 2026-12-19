@@ -24,7 +24,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'bridge = ros_serial_bridge.bridge:main'
+            'usb_bridge = ros_serial_bridge.usb_bridge:main',
+            'uart_bridge = ros_serial_bridge.uart_bridge:main',
         ],
     },
 )

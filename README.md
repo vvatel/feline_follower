@@ -124,7 +124,7 @@ https://github.com/user-attachments/assets/06f4dbe5-0b82-4fd2-81a3-6a03bb42054f
 <img width="600" height="500" alt="Motor Wiring" src="https://github.com/user-attachments/assets/353246b9-4126-417d-a2ca-75aedde62a0b" />
 <p><b>Figure 8.19-1.</b> Motor <-> Motor Driver Wiring Diagram </p>
 
-<p>Once I had finished wiring up the motors, I decided to test out the connections one more time before putting it all together. The Arduino was velcroed to the bottom layer of the frame, and the Raspberry Pi is running a <a href="ros2_ws/src/ros_serial_bridge/ros_serial_bridge/bridge.py">ROS2 node</a> that for now simply communicates through USB/Serial static PWM commands that the Arduino should write to the motors.</p>
+<p>Once I had finished wiring up the motors, I decided to test out the connections one more time before putting it all together. The Arduino was velcroed to the bottom layer of the frame, and the Raspberry Pi is running a <a href="ros2_ws/src/ros_serial_bridge/ros_serial_bridge/usb_bridge.py">ROS2 node</a> that for now simply communicates through USB/Serial static PWM commands that the Arduino should write to the motors.</p>
 
 https://github.com/user-attachments/assets/2925ada0-4e94-47b5-95f9-884456f6ebad
 <p><b>Figure 8.19-2.</b> Demo of motors running while the wires are semi-permanenetly (soldered) to the Arduino</p>
