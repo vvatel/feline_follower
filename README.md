@@ -8,9 +8,9 @@
 <details><summary><ins><strong>Architecture</strong></ins></summary>
   
 ```
-Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 <--PWM--> TB6612FNG <--> 4x DC Motors
-                                          ▲
-                                          │ CSI
+Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 --PWM--> DRI0039 --> 4x Encoder DC Motors
+                                          ▲                             ▲                                      │
+                                          │ CSI                         └────────── encoder feedback ──────────┘
                                       Camera (OV5647)
 ```
 
@@ -31,16 +31,20 @@ Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 
 - [x] Attach Uno to chassis, and connect DC motors to Uno through protoshield
 - [x] Attach battery pack to chassis, and connect it to DC motors (as their power source) through motor driver
 - [x] Verify that Uno is able to control all 4 wheels while attached to chassis
+- [x] Read wheel speeds from all 4 motor encoders
+- [x] Implement and tune closed-loop (feedforward + PI) wheel speed control
 
 ---
 
 #### Raspberry Pi <--> Arduino
 
-- [ ] Test UART communication only from Raspberry Pi 3B+ to Arduino Uno R3
+- [x] Test UART communication only from Raspberry Pi 3B+ to Arduino Uno R3
 - [ ] Using a breadboard, test UART communication from the Uno to Pi with a level shifter from 5V to 3.3V
 - [ ] Solder level shifter to protoshield and set bi-directional UART communication through protoshield
 - [ ] Verify communication between Pi and Uno
 - [x] Create script for Uno to receive commands through Serial and write to motors
+- [x] Create UART bridge node on Pi that sends wheel velocities (m/s) instead of PWM
+- [x] Create script for Uno to receive wheel velocities over UART and hold them with closed-loop control
 - [x] Verify that Pi is able to control all 4 wheels using Uno as intermediary
 
 ---
@@ -86,6 +90,35 @@ Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 
 
 <details>
 <summary><strong><ins>Timeline</ins></strong></summary>
+
+<details><summary><strong>12/19/26</strong> - Moved the Pi-Arduino link to UART and closed the loop on wheel speed</summary>
+
+<p>Two big changes in this update. First, the Raspberry Pi now talks to the Arduino over UART instead of USB. I kept the original bridge as <a href="ros2_ws/src/ros_serial_bridge/ros_serial_bridge/usb_bridge.py">usb_bridge</a> and wrote a new <a href="ros2_ws/src/ros_serial_bridge/ros_serial_bridge/uart_bridge.py">uart_bridge</a> node. Instead of converting Twist messages into PWM on the Pi, it only does the differential drive math and sends the left and right wheel velocities (m/s) over the Pi's GPIO UART (/dev/ttyAMA0, 57600 baud). Each command is an 11-byte packet: a two-byte header (0xAA 0x55), the two velocities as 32-bit floats, and a checksum so the Arduino can throw away corrupted packets.</p>
+
+<p>Second, the Arduino now decides what PWM to write. With the car now running on a DRI0039 quad motor driver and encoder motors, the new <a href="arduino/motor_controller/uart_motor_controller/uart_motor_controller.ino">uart_motor_controller</a> reads the speed of all four wheels every 20 ms and adjusts each motor's PWM until its wheel reaches the target speed. This is the closed loop I said I wanted back in the 9/10 update.</p>
+
+<p>To tune it, I wrote a <a href="arduino/tests/feedback_controller_test/feedback_controller_test.ino">test sketch</a> that graphs all four wheel speeds, the target speeds, and each side's PWM in the Arduino Serial Plotter. I can type new target speeds and gains straight into the plotter, and put a square wave on the target (for example, jumping between 0.2 and 0.4 m/s every second) to check the step response.</p>
+
+<p><b>Issue:</b> The first readings were off in two ways. The right side wheels read negative while driving forward, which came down to flipped direction and encoder signs. After fixing that, every wheel still read well below its target (0.18 m/s when asking for 0.3). I timed the car over 1 meter again and got 5.5 s, which matched the 0.18 m/s the encoders reported, so the encoders were right and the controller was falling short. There were two causes: the controller was proportional-only, which always settles a bit short of the target, and the speed-to-PWM model from the 9/10 update was measured on the old motors. The new motors turned out to run at about half the speed for the same PWM.</p>
+
+<p>To fix it, I re-ran the speed test open loop (feedback turned off) to rebuild the speed-to-PWM table for the new motors:</p>
+
+| Speed (m/s) | 0.10 | 0.15 | 0.20 | 0.25 | 0.30 | 0.40 | 0.45 |
+|---|---|---|---|---|---|---|---|
+| PWM (0-255) | 64 | 91 | 121 | 146 | 170 | 231 | 255 |
+
+<p>The new motors top out around 0.45 m/s. The controller now uses this table to get close to the target right away, then a proportional and an integral term to correct whatever is left. Using the square-wave step response, I tuned the gains to KP = 300 and KI = 200. If a command asks for more than 0.45 m/s, both sides are scaled down together so the robot still follows the same turn, just slower.</p>
+
+<img width="680" height="316" alt="Square wave step response" src="resources/images/square_wave_step_response.png" />
+<p><b>Figure 12.19-1.</b> Step response of all four wheels (FL, RL, FR, RR) as the target speed (L_des/R_des) alternates between 0.2 and 0.4 m/s at 0.5 Hz, with KP = 300 and KI = 200. Each point is 80 ms apart.</p>
+
+<p>With these gains, all four wheels reach each new target within about 0.25 s, overshoot by only 0.01 to 0.02 m/s, and then hold the target steadily.</p>
+
+<p><b>Notably:</b> I verified that the Pi can drive the Arduino over UART, but the link only goes one way for now. The Uno's TX pin outputs 5V, which would damage the Pi's 3.3V RX pin, so the controller disables it until I add a level shifter. Using /dev/ttyAMA0 on the Pi 3B+ also requires disabling Bluetooth in the Pi's boot config, since that UART is wired to Bluetooth by default.</p>
+
+</details>
+
+---
 
 <details><summary><strong>9/10/26</strong> - Conducted Testing to Calibrate Linear Speed to PWM Conversion</summary>
 <p>Even though I could send Twist commands to my prototype vehicle, I still hadn't figured out how to make the car move as quickly or as slowly as I wanted. What PWM should I write to the motors such that they move the car at a specific linear speed. My first approach to solve this is to test the vehicle moving with different PWM percentages and seeing how long it takes it to travel 1 meter (for ease of conversion). For each PWM %, I collected 5 different run times so that I could average out any outliers in my data collection. Then, I used NumPy to fit a linear regression model predicting the underlying conversion equation and then plotted everything using MatPlotLib.</p>
