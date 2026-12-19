@@ -19,8 +19,7 @@ class UartBridgeNode(Node):
         self.subscription = self.create_subscription(Twist, 'cmd_vel', self.message_cb, 10)
 
         # Raspberry Pi 3B+ GPIO UART (GPIO14 TX / GPIO15 RX) -> Arduino Uno RX/TX (pins 0/1).
-        # /dev/serial0 points at whichever UART is mapped to the GPIO header.
-        self.declare_parameter('port', '/dev/serial0')
+        self.declare_parameter('port', '/dev/ttyAMA0')
         self.declare_parameter('baudrate', 57600)
         self.declare_parameter('wheel_separation', 0.13)  # meters
 
