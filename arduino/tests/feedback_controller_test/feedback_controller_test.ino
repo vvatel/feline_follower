@@ -16,11 +16,17 @@
 //   ki 300      -> set the integral gain (PWM counts per m/s of error, per second)
 //   a 0.1       -> square wave amplitude in m/s (0 = off)
 //   f 0.5       -> square wave frequency in Hz
+//   n 4         -> plot every Nth control sample (1 = every 20 ms sample)
 //
 // Square wave example: "0.3 0.3", "a 0.1", "f 0.5" -> desired speed alternates between
 // 0.4 and 0.2, holding each for 1 s (one full 0.4/0.2 cycle every 2 s). The amplitude
 // is applied to each side's speed magnitude, so reverse targets work too and the wave
 // never flips a wheel's direction or exceeds MAX_SPEED. A stopped side stays stopped.
+//
+// The IDE 2 Serial Plotter always shows the last 50 points, so the visible window is
+// 50 x n x 20 ms: n 1 = 1 s, n 4 = 4 s (default, two cycles at 0.5 Hz), n 10 = 10 s.
+// The controller still runs every 20 ms; only plotting is thinned out, so larger n
+// shows more time but less detail on each step.
 //
 // Only plot data is printed (no text), so nothing pollutes the graph. Invalid
 // commands are silently ignored.
@@ -63,6 +69,7 @@ const float FF_PWM[FF_POINTS] = {64, 91, 121, 146, 170, 231, 255};
 // ------------------------------------------------------------
 
 const long BAUD = 115200;  // USB only, so faster than the Pi link to keep up with plotting
+uint8_t plotEvery = 4;     // plot every Nth control sample, set with "n <value>"
 
 volatile int16_t tickCount[NUM_WHEELS];
 volatile uint8_t prevPortC;
@@ -120,7 +127,12 @@ void loop() {
     lastControlUs = now;
     updateTargets();
     updateControl(elapsed * 1e-6);
-    printSample();
+
+    static uint8_t sinceLastPlot = 0;
+    if (++sinceLastPlot >= plotEvery) {
+      sinceLastPlot = 0;
+      printSample();
+    }
   }
 }
 
@@ -160,6 +172,12 @@ void parseCommand(char *line) {
   }
 
   char cmd = line[0] | 0x20;  // lowercase
+  if (cmd == 'n') {
+    long n = strtol(line + 1, NULL, 10);
+    if (n >= 1 && n <= 255) plotEvery = n;
+    return;
+  }
+
   if (cmd == 'a' || cmd == 'f') {
     char *start = line + 1;
     char *end;
