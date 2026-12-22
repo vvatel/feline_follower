@@ -66,7 +66,8 @@ Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 
 
 #### Camera <--> Raspberry Pi <--> Desktop
 
-- [ ] Figure out how to send video feed from onboard camera to desktop
+- [x] Publish CSI camera images to ROS2 topics on the Pi
+- [x] Figure out how to send video feed from onboard camera to desktop
 
 
 </details>
@@ -90,6 +91,32 @@ Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 
 
 <details>
 <summary><strong><ins>Timeline</ins></strong></summary>
+
+<details><summary><strong>12/22/26</strong> - Got the CSI camera publishing to ROS2 after building libcamera from source</summary>
+
+<p>With room on the top layer, the next step was getting the OV5647 camera's images onto ROS2 topics. The Pi runs Ubuntu 24.04, which dropped the legacy camera stack, so the camera has to go through libcamera. I used <a href="https://github.com/christianrauch/camera_ros">camera_ros</a>, an existing libcamera-based ROS2 driver, instead of writing my own node.</p>
+
+<p>Installing it was its own project, because the Pi's Wi-Fi is on the robot's router, which has no internet. At first I downloaded about 300 .deb packages on my desktop and copied them over. The Pi's package lists were out of date, so some exact versions were no longer on the servers, and I had to pull older copies from Launchpad and the ROS snapshot archive. In the end I registered the Pi on my building's network, so now it gets internet whenever I plug in an Ethernet cable, while staying on the robot network over Wi-Fi.</p>
+
+<p><b>Issue:</b> The driver found the camera, then crashed as soon as it started streaming. The cause was the Raspberry Pi tuning module (the "IPA") in the ROS-packaged libcamera: its signature was invalid, so libcamera ran it in a separate, isolated process, and that path crashed. To fix it, I built libcamera v0.7.1 from source on the Pi, with only the Pi 3 pipeline and 2 GB of swap so the compiler wouldn't run out of memory. Then I built camera_ros against it. A self-built libcamera signs its own modules, so the tuning module runs in-process and the crash went away.</p>
+
+<p>To keep everything in the repo, I copied camera_ros 0.6.0 (MIT license) in as <a href="ros2_ws/src/ros_camera">ros_camera</a>. I changed its launch file to drop the image viewer, which needs a screen the Pi doesn't have, and to take width, height, fps and jpeg_quality arguments. I also added a <a href="ros2_ws/src/ros_launch">ros_launch</a> package whose feline_follower.launch.py brings up the UART bridge and the camera together:</p>
+
+```
+ros2 launch ros_launch feline_follower.launch.py
+ros2 launch ros_launch feline_follower.launch.py fps:=30 width:=320 height:=240
+```
+
+<p>At 640x480 the Pi publishes compressed JPEG frames at about 33 fps, using roughly one of its four cores. The launch file defaults to 15 fps to leave room for everything else. The desktop subscribes to /camera/image_raw/compressed, since raw frames (about 1.2 MB each at 640x480) are too big for the Pi 3B+'s Wi-Fi.</p>
+
+<img width="480" height="360" alt="CSI camera frame" src="resources/images/csi_camera_frame.png" />
+<p><b>Figure 12.22-1.</b> A frame from the OV5647, published by ros_camera on the Pi and viewed in rqt_image_view on the desktop over Wi-Fi.</p>
+
+<p><b>Notably:</b> The camera isn't calibrated yet (the driver warns that it has no calibration file), so that's next.</p>
+
+</details>
+
+---
 
 <details><summary><strong>12/21/26</strong> - Cleaned up the serial bridge and powered the Pi and Arduino from the motor battery</summary>
 
