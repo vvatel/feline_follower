@@ -1,84 +1,56 @@
-from ament_index_python.resources import has_resource
-
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.launch_context import LaunchContext
 from launch.launch_description import LaunchDescription
 from launch.substitutions import LaunchConfiguration
 
 from launch_ros.actions import ComposableNodeContainer
 from launch_ros.descriptions import ComposableNode
 
+MICROSECONDS_PER_SECOND = 1_000_000
 
-def generate_launch_description() -> LaunchDescription:
-    """
-    Generate a launch description with for the camera node and a visualiser.
+LAUNCH_ARGUMENTS = {
+    "camera": ("0", "camera ID or name"),
+    "format": ("", "pixel format, auto-selected when empty"),
+    "width": ("640", "image width in pixels"),
+    "height": ("480", "image height in pixels"),
+    "fps": ("15", "frame rate in frames per second"),
+    "jpeg_quality": ("80", "JPEG quality (1-100) of the compressed image topic"),
+}
 
-    Returns
-    -------
-        LaunchDescription: the launch description
 
-    """
-    # parameters
-    camera_param_name = "camera"
-    camera_param_default = str(0)
-    camera_param = LaunchConfiguration(
-        camera_param_name,
-        default=camera_param_default,
-    )
-    camera_launch_arg = DeclareLaunchArgument(
-        camera_param_name,
-        default_value=camera_param_default,
-        description="camera ID or name"
-    )
+def camera_container(context: LaunchContext) -> list:
+    fps = int(LaunchConfiguration("fps").perform(context))
+    frame_duration_us = MICROSECONDS_PER_SECOND // fps
 
-    format_param_name = "format"
-    format_param_default = str()
-    format_param = LaunchConfiguration(
-        format_param_name,
-        default=format_param_default,
-    )
-    format_launch_arg = DeclareLaunchArgument(
-        format_param_name,
-        default_value=format_param_default,
-        description="pixel format"
+    camera_node = ComposableNode(
+        package="ros_camera",
+        plugin="camera::CameraNode",
+        parameters=[{
+            "camera": LaunchConfiguration("camera"),
+            "format": LaunchConfiguration("format"),
+            "width": LaunchConfiguration("width"),
+            "height": LaunchConfiguration("height"),
+            "jpeg_quality": LaunchConfiguration("jpeg_quality"),
+            "FrameDurationLimits": [frame_duration_us, frame_duration_us],
+            "frame_id": "camera_link",
+        }],
+        extra_arguments=[{"use_intra_process_comms": True}],
     )
 
-    # camera node
-    composable_nodes = [
-        ComposableNode(
-            package='ros_camera',
-            plugin='camera::CameraNode',
-            parameters=[{
-                "camera": camera_param,
-                "width": 640,
-                "height": 480,
-                "format": format_param,
-            }],
-            extra_arguments=[{'use_intra_process_comms': True}],
+    return [
+        ComposableNodeContainer(
+            name="camera_container",
+            namespace="",
+            package="rclcpp_components",
+            executable="component_container",
+            composable_node_descriptions=[camera_node],
         ),
     ]
 
-    # optionally add ImageViewNode to show camera image
-    if has_resource("packages", "image_view"):
-        composable_nodes += [
-            ComposableNode(
-                package='image_view',
-                plugin='image_view::ImageViewNode',
-                remappings=[('/image', '/camera/image_raw')],
-                extra_arguments=[{'use_intra_process_comms': True}],
-            ),
-        ]
 
-    # composable nodes in single container
-    container = ComposableNodeContainer(
-        name='camera_container',
-        namespace='',
-        package='rclcpp_components',
-        executable='component_container',
-        composable_node_descriptions=composable_nodes,
-    )
-
-    return LaunchDescription([
-        container,
-        camera_launch_arg,
-        format_launch_arg,
-    ])
+def generate_launch_description() -> LaunchDescription:
+    declared_arguments = [
+        DeclareLaunchArgument(name, default_value=default, description=description)
+        for name, (default, description) in LAUNCH_ARGUMENTS.items()
+    ]
+    return LaunchDescription(declared_arguments + [OpaqueFunction(function=camera_container)])
