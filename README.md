@@ -91,9 +91,31 @@ Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 
 <details>
 <summary><strong><ins>Timeline</ins></strong></summary>
 
+<details><summary><strong>12/21/26</strong> - Cleaned up the serial bridge and powered the Pi and Arduino from the motor battery</summary>
+
+<p>After the last update, my UART and USB bridge nodes were almost identical, with the only real difference being which serial port they opened. I replaced both with a single, general SerialBridgeNode. It still turns Twist messages into left and right wheel velocities, sends them in the same 11-byte packet, and stops the motors when it shuts down. Which connection it uses is now chosen by two launch files: uart_bridge.launch.py opens /dev/ttyAMA0 and usb_bridge.launch.py opens /dev/ttyUSB0. The node itself has no default port, so it can't accidentally open the wrong device.</p>
+
+```
+ros2 launch ros_serial_bridge uart_bridge.launch.py
+ros2 launch ros_serial_bridge usb_bridge.launch.py
+```
+
+<p>Both launch files also take a port:= argument in case the device shows up under a different name. Nothing changes on the Arduino side: the Uno's USB port and pins 0/1 share the same UART, so the same uart_motor_controller sketch works with either launch file (as long as the Pi's TX wire is unplugged from pin 0 when using USB).</p>
+
+<p>On the hardware side, I got rid of the power bank. A 5V 3A buck converter now steps the 12V battery pack down to 5V and powers both the Raspberry Pi (through its GPIO 5V pins) and the Arduino (through its 5V pin), so the whole robot runs off one battery. Without the power bank stacked under the Pi, the top layer has a lot more room, which finally clears space for the camera I mentioned needing to mount back in the 8/24 update.</p>
+
+<img width="480" height="360" alt="Streamlined model" src="resources/images/streamlined_model.jpg" />
+<p><b>Figure 12.21-1.</b> The streamlined build, with the Raspberry Pi sitting directly on the top layer next to the buck converter (right) instead of on top of a power bank.</p>
+
+<p><b>Notably:</b> The Pi and Arduino now draw from the same battery pack as the motors, so it will probably drain a lot faster than before. If the run time gets too short, I'll look into bigger battery packs.</p>
+
+</details>
+
+---
+
 <details><summary><strong>12/19/26</strong> - Moved the Pi-Arduino link to UART and closed the loop on wheel speed</summary>
 
-<p>Two big changes in this update. First, the Raspberry Pi now talks to the Arduino over UART instead of USB. I kept the original bridge as <a href="ros2_ws/src/ros_serial_bridge/ros_serial_bridge/usb_bridge.py">usb_bridge</a> and wrote a new <a href="ros2_ws/src/ros_serial_bridge/ros_serial_bridge/uart_bridge.py">uart_bridge</a> node. Instead of converting Twist messages into PWM on the Pi, it only does the differential drive math and sends the left and right wheel velocities (m/s) over the Pi's GPIO UART (/dev/ttyAMA0, 57600 baud). Each command is an 11-byte packet: a two-byte header (0xAA 0x55), the two velocities as 32-bit floats, and a checksum so the Arduino can throw away corrupted packets.</p>
+<p>Two big changes in this update. First, the Raspberry Pi now talks to the Arduino over UART instead of USB. I kept the original bridge as usb_bridge and wrote a new uart_bridge node. Instead of converting Twist messages into PWM on the Pi, it only does the differential drive math and sends the left and right wheel velocities (m/s) over the Pi's GPIO UART (/dev/ttyAMA0, 57600 baud). Each command is an 11-byte packet: a two-byte header (0xAA 0x55), the two velocities as 32-bit floats, and a checksum so the Arduino can throw away corrupted packets.</p>
 
 <p>Second, the Arduino now decides what PWM to write. With the car now running on a DRI0039 quad motor driver and encoder motors, the new <a href="arduino/motor_controller/uart_motor_controller/uart_motor_controller.ino">uart_motor_controller</a> reads the speed of all four wheels every 20 ms and adjusts each motor's PWM until its wheel reaches the target speed. This is the closed loop I said I wanted back in the 9/10 update.</p>
 
@@ -157,7 +179,7 @@ https://github.com/user-attachments/assets/06f4dbe5-0b82-4fd2-81a3-6a03bb42054f
 <img width="600" height="500" alt="Motor Wiring" src="https://github.com/user-attachments/assets/353246b9-4126-417d-a2ca-75aedde62a0b" />
 <p><b>Figure 8.19-1.</b> Motor <-> Motor Driver Wiring Diagram </p>
 
-<p>Once I had finished wiring up the motors, I decided to test out the connections one more time before putting it all together. The Arduino was velcroed to the bottom layer of the frame, and the Raspberry Pi is running a <a href="ros2_ws/src/ros_serial_bridge/ros_serial_bridge/usb_bridge.py">ROS2 node</a> that for now simply communicates through USB/Serial static PWM commands that the Arduino should write to the motors.</p>
+<p>Once I had finished wiring up the motors, I decided to test out the connections one more time before putting it all together. The Arduino was velcroed to the bottom layer of the frame, and the Raspberry Pi is running a ROS2 node that for now simply communicates through USB/Serial static PWM commands that the Arduino should write to the motors.</p>
 
 https://github.com/user-attachments/assets/2925ada0-4e94-47b5-95f9-884456f6ebad
 <p><b>Figure 8.19-2.</b> Demo of motors running while the wires are semi-permanenetly (soldered) to the Arduino</p>
