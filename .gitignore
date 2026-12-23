@@ -218,9 +218,9 @@ __marimo__/
 .streamlit/secrets.toml
 
 # ROS2
-ros2_ws/install/
-ros2_ws/log/
-ros2_ws/build/
+software/ros_ws/install/
+software/ros_ws/log/
+software/ros_ws/build/
 
 # Agents
 AGENTS.md

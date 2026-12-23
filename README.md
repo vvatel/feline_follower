@@ -127,7 +127,7 @@ Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 
 
 <p><b>Issue:</b> The driver found the camera, then crashed as soon as it started streaming. The cause was the Raspberry Pi tuning module (the "IPA") in the ROS-packaged libcamera: its signature was invalid, so libcamera ran it in a separate, isolated process, and that path crashed. To fix it, I built libcamera v0.7.1 from source on the Pi, with only the Pi 3 pipeline and 2 GB of swap so the compiler wouldn't run out of memory. Then I built camera_ros against it. A self-built libcamera signs its own modules, so the tuning module runs in-process and the crash went away.</p>
 
-<p>To keep everything in the repo, I copied camera_ros 0.6.0 (MIT license) in as <a href="ros2_ws/src/ros_camera">ros_camera</a>. I changed its launch file to drop the image viewer, which needs a screen the Pi doesn't have, and to take width, height, fps and jpeg_quality arguments. I also added a <a href="ros2_ws/src/ros_launch">ros_launch</a> package whose feline_follower.launch.py brings up the UART bridge and the camera together:</p>
+<p>To keep everything in the repo, I copied camera_ros 0.6.0 (MIT license) in as <a href="software/ros_ws/src/ros_camera">ros_camera</a>. I changed its launch file to drop the image viewer, which needs a screen the Pi doesn't have, and to take width, height, fps and jpeg_quality arguments. I also added a <a href="software/ros_ws/src/ros_launch">ros_launch</a> package whose feline_follower.launch.py brings up the UART bridge and the camera together:</p>
 
 ```
 ros2 launch ros_launch feline_follower.launch.py
@@ -171,9 +171,9 @@ ros2 launch ros_serial_bridge usb_bridge.launch.py
 
 <p>Two big changes in this update. First, the Raspberry Pi now talks to the Arduino over UART instead of USB. I kept the original bridge as usb_bridge and wrote a new uart_bridge node. Instead of converting Twist messages into PWM on the Pi, it only does the differential drive math and sends the left and right wheel velocities (m/s) over the Pi's GPIO UART (/dev/ttyAMA0, 57600 baud). Each command is an 11-byte packet: a two-byte header (0xAA 0x55), the two velocities as 32-bit floats, and a checksum so the Arduino can throw away corrupted packets.</p>
 
-<p>Second, the Arduino now decides what PWM to write. With the car now running on a DRI0039 quad motor driver and encoder motors, the new <a href="arduino/motor_controller/uart_motor_controller/uart_motor_controller.ino">uart_motor_controller</a> reads the speed of all four wheels every 20 ms and adjusts each motor's PWM until its wheel reaches the target speed. This is the closed loop I said I wanted back in the 9/10 update.</p>
+<p>Second, the Arduino now decides what PWM to write. With the car now running on a DRI0039 quad motor driver and encoder motors, the new <a href="software/arduino/motor_controller/uart_motor_controller/uart_motor_controller.ino">uart_motor_controller</a> reads the speed of all four wheels every 20 ms and adjusts each motor's PWM until its wheel reaches the target speed. This is the closed loop I said I wanted back in the 9/10 update.</p>
 
-<p>To tune it, I wrote a <a href="arduino/tests/feedback_controller_test/feedback_controller_test.ino">test sketch</a> that graphs all four wheel speeds, the target speeds, and each side's PWM in the Arduino Serial Plotter. I can type new target speeds and gains straight into the plotter, and put a square wave on the target (for example, jumping between 0.2 and 0.4 m/s every second) to check the step response.</p>
+<p>To tune it, I wrote a <a href="software/arduino/tests/feedback_controller_test/feedback_controller_test.ino">test sketch</a> that graphs all four wheel speeds, the target speeds, and each side's PWM in the Arduino Serial Plotter. I can type new target speeds and gains straight into the plotter, and put a square wave on the target (for example, jumping between 0.2 and 0.4 m/s every second) to check the step response.</p>
 
 <p><b>Issue:</b> The first readings were off in two ways. The right side wheels read negative while driving forward, which came down to flipped direction and encoder signs. After fixing that, every wheel still read well below its target (0.18 m/s when asking for 0.3). I timed the car over 1 meter again and got 5.5 s, which matched the 0.18 m/s the encoders reported, so the encoders were right and the controller was falling short. There were two causes: the controller was proportional-only, which always settles a bit short of the target, and the speed-to-PWM model from the 9/10 update was measured on the old motors. The new motors turned out to run at about half the speed for the same PWM.</p>
 
@@ -291,7 +291,7 @@ https://github.com/user-attachments/assets/2925ada0-4e94-47b5-95f9-884456f6ebad
 
 <details> <summary><strong>7/31/26</strong> - Verified TB6612 (Motor Driver) control logic on breadboard</summary><br>
 
-<p>Bought a <a href="https://a.co/d/0d0911Pa">TB6612 Motor Driver</a> and soldered the header pins onto it. I tested the wiring between the Arduino, the motor driver, and one of the car's motors using a breadboard. Then, I wrote a <a href="arduino/tests/motor_driver_test/motor_driver_test.ino">script</a> to test the motor driver's control logic (<b>Figure 7.31-1</b>).</p>
+<p>Bought a <a href="https://a.co/d/0d0911Pa">TB6612 Motor Driver</a> and soldered the header pins onto it. I tested the wiring between the Arduino, the motor driver, and one of the car's motors using a breadboard. Then, I wrote a <a href="software/arduino/tests/motor_driver_test/motor_driver_test.ino">script</a> to test the motor driver's control logic (<b>Figure 7.31-1</b>).</p>
 
 https://github.com/user-attachments/assets/8c097552-bbd2-4168-9c4e-e303f9cf0ce9
 <p><b>Figure 7.31-1.</b> Motor driver control logic test — STBY, AIN1/AIN2, and PWMA signals verified with a multimeter before connecting battery power.</p>
