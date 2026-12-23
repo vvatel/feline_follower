@@ -100,18 +100,25 @@ Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 
 <details>
 <summary><strong><ins>Timeline</ins></strong></summary>
 
-<details><summary><strong>12/23/26</strong> - Modeled an adjustable camera mount in Onshape</summary>
+<details><summary><strong>12/23/26</strong> - Modeled the camera mount and the chassis in Onshape to see how they fit together before printing</summary>
 
-<p>Back in the 8/24 update, I had no way to attach the camera and was deciding between buying a part and making my own. I went with making my own, so this was also my first CAD project. I started from a reference design that I worked out with Claude, using hole spacings I measured on the robot and the camera board, and then modeled both parts from scratch in Onshape.</p>
+<p>Back in the 8/24 update, I had no way to attach the camera and was deciding between buying a part and making my own. I went with making my own, so this was also my first CAD project. To see how the mount would sit on the robot before printing anything, I modeled the chassis too and put both in one assembly.</p>
 
-<p>The mount has two printed parts. The base bolts to two existing holes in the robot's top plate, 77 mm apart, and has two upright ears. The camera plate holds the OV5647 on four posts and swings between those ears on a pair of M2 screws. A second pair of screws slides along a curved slot in the ears, and tightening them locks the camera anywhere from 5° up to 15° down.</p>
+<p>For the camera mount, I started from a reference design that I worked out with Claude, using hole spacings I measured on the robot and the camera board, and then modeled both parts from scratch. The mount has two printed parts. The base bolts to two existing holes in the robot's top plate, 77 mm apart, and has two upright ears. The camera plate holds the OV5647 on four posts and swings between those ears on a pair of M2 screws. A second pair of screws slides along a curved slot in the ears, and tightening them locks the camera anywhere from 5° up to 15° down.</p>
 
 <img width="480" alt="Camera mount assembly" src="hardware/camera_mount/assembly.png" />
 <p><b>Figure 12.23-1.</b> The camera mount assembled in Onshape, with the camera plate hinged between the base's two ears.</p>
 
-<p>The main sizes are saved as variables, so if a measurement turns out to be wrong, I can change one number and the features that use it update with it. In the assembly, a revolute mate with limits lets me swing the plate through its tilt range before printing anything.</p>
+<p>The main sizes are saved as variables, so if a measurement turns out to be wrong, I can change one number and the features that use it update with it. In the assembly, a revolute mate with limits lets me swing the plate through its tilt range.</p>
 
-<p>The CAD files, print settings, screw list and assembly steps are in <a href="hardware/camera_mount">hardware/camera_mount</a>.</p>
+<p>The chassis plates I measured and modeled entirely on my own. Each plate is 137.5 × 225 × 4 mm, and six M2 hex standoffs, about 41 mm long, hold them apart: one at each corner and one at the middle of each long side. M2 × 10 mm socket head screws fix the standoffs to both plates, and I used McMaster-Carr's CAD models for both.</p>
+
+<p>The bottom plate holds the Arduino Uno R3, with the DRI0039 motor driver shield on top, and the four encoder motors, which bolt through the small holes around the plate's two large holes. The top plate holds the Raspberry Pi, the 12V battery pack, the buck converter and the camera mount. The large holes in both plates let wires pass between the layers: from the Arduino to the Pi and the buck converter, and from the motors to the battery pack.</p>
+
+<img width="480" alt="Camera mount on the chassis" src="resources/images/camera_mount_on_chassis.png" />
+<p><b>Figure 12.23-2.</b> The camera mount bolted to the front of the top plate, in one Onshape assembly with the chassis.</p>
+
+<p>The CAD files are in <a href="hardware/camera_mount">hardware/camera_mount</a> and <a href="hardware/chassis">hardware/chassis</a>.</p>
 
 <p><b>Notably:</b> The mount hasn't been printed yet, so the fit is untested. Next, I'll print both parts, check them against the camera and the top plate, and attach the camera to the robot.</p>
 
