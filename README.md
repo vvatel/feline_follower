@@ -69,6 +69,14 @@ Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 
 - [x] Publish CSI camera images to ROS2 topics on the Pi
 - [x] Figure out how to send video feed from onboard camera to desktop
 
+---
+
+#### Camera <--> Chassis
+
+- [x] Model an adjustable camera mount in CAD
+- [ ] 3D print the mount and check that it fits the camera and chassis
+- [ ] Attach the camera to the robot and set its tilt angle
+
 
 </details>
 
@@ -91,6 +99,27 @@ Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 
 
 <details>
 <summary><strong><ins>Timeline</ins></strong></summary>
+
+<details><summary><strong>12/23/26</strong> - Modeled an adjustable camera mount in Onshape</summary>
+
+<p>Back in the 8/24 update, I had no way to attach the camera and was deciding between buying a part and making my own. I went with making my own, so this was also my first CAD project. I started from a reference design that I worked out with Claude, using hole spacings I measured on the robot and the camera board, and then modeled both parts from scratch in Onshape.</p>
+
+<p>The mount has two printed parts. The base bolts to two existing holes in the robot's top plate, 77 mm apart, and has two upright ears. The camera plate holds the OV5647 on four posts and swings between those ears on a pair of M2 screws. A second pair of screws slides along a curved slot in the ears, and tightening them locks the camera anywhere from 5° up to 15° down.</p>
+
+<img width="480" alt="Camera mount assembly" src="hardware/camera_mount/images/assembly.png" />
+<p><b>Figure 12.23-1.</b> The camera mount assembled in Onshape, with the camera plate hinged between the base's two ears.</p>
+
+<p>The main sizes are saved as variables, so if a measurement turns out to be wrong, I can change one number and the features that use it update with it. In the assembly, a revolute mate with limits lets me swing the plate through its tilt range before printing anything.</p>
+
+<p><b>Issue:</b> The curved slot was the hardest part. Onshape's Slot tool kept failing on the arc I drew ("A slot could not be created for the selected curve"), and I never found out exactly why. Instead, I drew two circles centered on the hinge hole, 17.6 mm and 22.4 mm in diameter, and cut out only the piece of the ring between two angled lines. That gives the same 2.4 mm wide path for the screw, just with flat ends instead of rounded ones.</p>
+
+<p>The CAD files, print settings, screw list and assembly steps are in <a href="hardware/camera_mount">hardware/camera_mount</a>.</p>
+
+<p><b>Notably:</b> The mount hasn't been printed yet, so the fit is untested. Next, I'll print both parts, check them against the camera and the top plate, and attach the camera to the robot.</p>
+
+</details>
+
+---
 
 <details><summary><strong>12/22/26</strong> - Got the CSI camera publishing to ROS2 after building libcamera from source</summary>
 
