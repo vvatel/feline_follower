@@ -13,5 +13,7 @@ def include_launch_file(package, launch_file):
 def generate_launch_description():
     return LaunchDescription([
         include_launch_file('ros_serial_bridge', 'uart_bridge.launch.py'),
+        include_launch_file('ros_imu', 'imu.launch.py'),
+        include_launch_file('ros_launch', 'odometry.launch.py'),
         include_launch_file('ros_camera', 'camera.launch.py'),
     ])
