@@ -9,9 +9,9 @@
   
 ```
 Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 --PWM--> DRI0039 --> 4x Encoder DC Motors
-                                          ▲                             ▲                                      │
-                                          │ CSI                         └────────── encoder feedback ──────────┘
-                                      Camera (OV5647)
+                                        ▲         ▲                     ▲                                      │
+                                        │ CSI     │ I2C                 └────────── encoder feedback ──────────┘
+                                Camera (OV5647)  IMU (MPU-6500)
 ```
 
 </details>
@@ -33,19 +33,27 @@ Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 
 - [x] Verify that Uno is able to control all 4 wheels while attached to chassis
 - [x] Read wheel speeds from all 4 motor encoders
 - [x] Implement and tune closed-loop (feedforward + PI) wheel speed control
+- [ ] Fix wheel alignment so the robot drives straight instead of turning right
 
 ---
 
 #### Raspberry Pi <--> Arduino
 
 - [x] Test UART communication only from Raspberry Pi 3B+ to Arduino Uno R3
-- [ ] Using a breadboard, test UART communication from the Uno to Pi with a level shifter from 5V to 3.3V
+- [x] Using a breadboard, test UART communication from the Uno to Pi with a level shifter from 5V to 3.3V
 - [ ] Solder level shifter to protoshield and set bi-directional UART communication through protoshield
-- [ ] Verify communication between Pi and Uno
+- [x] Verify communication between Pi and Uno
+- [x] Send wheel encoder ticks from Uno to Pi
 - [x] Create script for Uno to receive commands through Serial and write to motors
 - [x] Create UART bridge node on Pi that sends wheel velocities (m/s) instead of PWM
 - [x] Create script for Uno to receive wheel velocities over UART and hold them with closed-loop control
 - [x] Verify that Pi is able to control all 4 wheels using Uno as intermediary
+
+---
+
+#### IMU <--> Raspberry Pi
+
+- [x] Wire IMU to the Pi and publish its readings to ROS2
 
 ---
 
@@ -68,6 +76,7 @@ Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 
 
 - [x] Publish CSI camera images to ROS2 topics on the Pi
 - [x] Figure out how to send video feed from onboard camera to desktop
+- [ ] Calibrate the camera
 
 ---
 
@@ -84,6 +93,14 @@ Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 
 <details><summary>Software: Perception + Navigation</summary>
 
 
+#### Odometry
+
+- [x] Publish wheel odometry from encoder ticks
+- [x] Combine wheel and IMU odometry
+- [ ] Check odometry against a measured distance
+
+---
+
 #### Perception Stack
 
 - [ ] Research SLAM and find ROS2 implementations
@@ -99,6 +116,30 @@ Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 
 
 <details>
 <summary><strong><ins>Timeline</ins></strong></summary>
+
+<details><summary><strong>12/25/26</strong> - Set up two-way UART and combined wheel encoders with an IMU for odometry</summary>
+
+<ul>
+<li>Added a mini breadboard to the car to hold a level shifter and an MPU-6500 IMU.</li>
+<li>Tested the Uno-Pi link both ways through the level shifter with a <a href="software/arduino/tests/uart_link_test/uart_link_test.ino">Uno sketch</a> and a <a href="software/raspberry_pi/tests/uart_link_test.py">Pi script</a>.</li>
+<li>Updated the <a href="software/arduino/motor_controller/uart_motor_controller/uart_motor_controller.ino">motor controller</a> to send encoder ticks from all four wheels to the Pi.</li>
+<li>Updated the <a href="software/raspberry_pi/ros_ws/src/ros_serial_bridge">serial bridge</a> to publish wheel odometry on /wheel/odom.</li>
+<li>Wrote <a href="software/raspberry_pi/ros_ws/src/ros_imu">ros_imu</a> to publish the IMU's readings on /imu/data_raw.</li>
+<li>Combined the two with an extended Kalman filter (robot_localization), which publishes /odometry/filtered and the odom to base_link transform.</li>
+<li>Added the IMU and the filter to feline_follower.launch.py.</li>
+</ul>
+
+<img width="480" height="360" alt="Model with odometry" src="resources/images/model_with_odometry.jpg" />
+<p><b>Figure 12.25-1.</b> The car with the mini breadboard next to the Raspberry Pi, holding the level shifter (left) and the IMU (right).</p>
+
+<img width="480" height="360" alt="Level shifter close-up" src="resources/images/level_shifter_close_up.jpg" />
+<p><b>Figure 12.25-2.</b> The level shifter, with the Uno's 5V side (HV) and the Pi's 3.3V side (LV).</p>
+
+<p><b>Notably:</b> The odometry distances haven't been checked against a measured distance yet.</p>
+
+</details>
+
+---
 
 <details><summary><strong>12/23/26</strong> - Modeled the camera mount and the chassis in Onshape to see how they fit together before printing</summary>
 
