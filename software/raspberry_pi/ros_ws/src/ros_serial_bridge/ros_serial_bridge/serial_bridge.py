@@ -21,7 +21,7 @@ class SerialBridgeNode(Node):
         super().__init__('serial_bridge')
         self.declare_parameter('port', Parameter.Type.STRING)
         self.declare_parameter('baudrate', 57600)
-        self.declare_parameter('wheel_separation', 0.13)
+        self.declare_parameter('wheel_separation', 0.127)
 
         port = self.get_parameter('port').value
         baudrate = self.get_parameter('baudrate').value
