@@ -134,7 +134,7 @@ Desktop (ROS2/SLAM) <--Wi-Fi/ROS2--> Raspberry Pi 3B+ <--UART--> Arduino Uno R3 
 
 <p><b>Issue:</b> The driver found the camera, then crashed as soon as it started streaming. The cause was the Raspberry Pi tuning module (the "IPA") in the ROS-packaged libcamera: its signature was invalid, so libcamera ran it in a separate, isolated process, and that path crashed. To fix it, I built libcamera v0.7.1 from source on the Pi, with only the Pi 3 pipeline and 2 GB of swap so the compiler wouldn't run out of memory. Then I built camera_ros against it. A self-built libcamera signs its own modules, so the tuning module runs in-process and the crash went away.</p>
 
-<p>To keep everything in the repo, I copied camera_ros 0.6.0 (MIT license) in as <a href="software/ros_ws/src/ros_camera">ros_camera</a>. I changed its launch file to drop the image viewer, which needs a screen the Pi doesn't have, and to take width, height, fps and jpeg_quality arguments. I also added a <a href="software/ros_ws/src/ros_launch">ros_launch</a> package whose feline_follower.launch.py brings up the UART bridge and the camera together:</p>
+<p>To keep everything in the repo, I copied camera_ros 0.6.0 (MIT license) in as <a href="software/raspberry_pi/ros_ws/src/ros_camera">ros_camera</a>. I changed its launch file to drop the image viewer, which needs a screen the Pi doesn't have, and to take width, height, fps and jpeg_quality arguments. I also added a <a href="software/raspberry_pi/ros_ws/src/ros_launch">ros_launch</a> package whose feline_follower.launch.py brings up the UART bridge and the camera together:</p>
 
 ```
 ros2 launch ros_launch feline_follower.launch.py
