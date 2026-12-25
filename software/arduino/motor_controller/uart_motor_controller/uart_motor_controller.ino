@@ -1,5 +1,6 @@
 // Receives wheel velocity commands from uart_bridge.py and holds each wheel at
-// its target speed with feedforward + PI control on encoder feedback.
+// its target speed with feedforward + PI control on encoder feedback. Sends each wheel's
+// running tick total back to the Pi for odometry.
 
 #include <avr/interrupt.h>
 
@@ -41,6 +42,7 @@ const float FF_PWM[FF_POINTS] = {64, 91, 121, 146, 170, 231, 255};
 
 volatile int16_t tickCount[NUM_WHEELS];
 volatile uint8_t prevPortC;
+int32_t totalTicks[NUM_WHEELS];
 
 float leftTarget = 0;
 float rightTarget = 0;
@@ -74,10 +76,6 @@ void setup() {
   }
 
   Serial.begin(BAUD);
-  // NOTE(claude): The Pi's RX pin is 3.3 V only and the Uno never replies, so release D1
-  // instead of idling it at 5 V. TODO: Remove once the level shifter is in.
-  UCSR0B &= ~_BV(TXEN0);
-  pinMode(1, INPUT);
 
   prevPortC = PINC;
   PCMSK1 = 0x0F;
@@ -100,6 +98,7 @@ void loop() {
   if (elapsed >= CONTROL_PERIOD_US) {
     lastControlUs = now;
     updateControl(elapsed * 1e-6);
+    sendTickTotals();
   }
 }
 
@@ -123,14 +122,26 @@ void readSerial() {
         if (idx == sizeof(buf)) state = 3;
         break;
       case 3: {
-        uint8_t sum = 0;
-        for (uint8_t i = 0; i < sizeof(buf); i++) sum += buf[i];
-        if (sum == in) applyCommand(buf);
+        if (checksum(buf, sizeof(buf)) == in) applyCommand(buf);
         state = 0;
         break;
       }
     }
   }
+}
+
+uint8_t checksum(const uint8_t *bytes, uint8_t size) {
+  uint8_t sum = 0;
+  for (uint8_t i = 0; i < size; i++) sum += bytes[i];
+  return sum;
+}
+
+void sendTickTotals() {
+  const uint8_t *payload = (const uint8_t *)totalTicks;
+  Serial.write(HEADER_0);
+  Serial.write(HEADER_1);
+  Serial.write(payload, sizeof(totalTicks));
+  Serial.write(checksum(payload, sizeof(totalTicks)));
 }
 
 void applyCommand(const uint8_t *buf) {
@@ -163,7 +174,9 @@ void updateControl(float dt) {
   interrupts();
 
   for (uint8_t i = 0; i < NUM_WHEELS; i++) {
-    float raw = ENC_SIGN[i] * ticks[i] * M_PER_TICK / dt;
+    int16_t forwardTicks = ENC_SIGN[i] * ticks[i];
+    totalTicks[i] += forwardTicks;
+    float raw = forwardTicks * M_PER_TICK / dt;
     measuredVel[i] += VEL_FILTER_ALPHA * (raw - measuredVel[i]);
 
     float target = (i == FL || i == RL) ? leftTarget : rightTarget;
